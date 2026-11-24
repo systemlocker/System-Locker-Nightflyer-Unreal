@@ -19,5 +19,5 @@ namespace syslocker::nightflyer
     /// bodies above 1 MiB are rejected.
     SYSTEMLOCKERNIGHTFLYER_API std::shared_ptr<IHttpClient> makeUnrealHttpTransport(
         std::chrono::milliseconds timeout = std::chrono::milliseconds(15000),
-        std::string userAgent = "systemlocker-nightflyer-ue/0.2.0");
+        std::string userAgent = "systemlocker-nightflyer-ue/0.3.0");
 }

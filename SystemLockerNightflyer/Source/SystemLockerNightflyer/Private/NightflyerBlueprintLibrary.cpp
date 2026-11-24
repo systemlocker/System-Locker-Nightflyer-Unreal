@@ -25,7 +25,7 @@ namespace
         config.systemId = TCHAR_TO_UTF8(*settings.SystemId);
         config.baseUrl = TCHAR_TO_UTF8(*settings.BaseUrl);
         config.expectedIssuer = TCHAR_TO_UTF8(*settings.ExpectedIssuer);
-        config.sdkVersion = "0.2.0";
+        config.sdkVersion = "0.3.0";
         config.timeout = std::chrono::seconds(timeoutSeconds);
         config.idempotentTransportRetries = FMath::Clamp(settings.IdempotentRetries, 0, 5);
         config.requireOnlineAfterReboot = settings.RequireOnlineAfterReboot;
