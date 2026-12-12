@@ -503,7 +503,16 @@ namespace syslocker::nightflyer
             static const std::regex code("^[A-Z][A-Z0-9_]{0,63}$"); if (!std::regex_match(result.responseCode, code)) throw Error(Failure::invalid_token, "Decision response code is invalid.");
             const auto tokenJti = detail::text(claims, "request_jti"); detail::unb64(tokenJti, 16); if (!detail::fixedEqual(tokenJti, requestJti)) throw Error(Failure::invalid_token, "Decision does not bind to this request.");
             result.issuedAt = detail::timestamp(claims, "iat"); result.leaseDisposition = detail::text(claims, "lease_disposition");
-            if (result.leaseDisposition != "unchanged" && result.leaseDisposition != "revoked" && result.leaseDisposition != "ended" && result.leaseDisposition != "expired") throw Error(Failure::invalid_token, "Decision lease disposition is invalid.");
+            // STALE_GENERATION returns "superseded" so a peer process reloads
+            // the newer lease from shared storage rather than failing closed.
+            if (result.leaseDisposition != "unchanged"
+                && result.leaseDisposition != "revoked"
+                && result.leaseDisposition != "ended"
+                && result.leaseDisposition != "expired"
+                && result.leaseDisposition != "superseded")
+            {
+                throw Error(Failure::invalid_token, "Decision lease disposition is invalid.");
+            }
             const bool hasId = claims.contains("device_id"), hasJkt = claims.contains("device_jkt");
             if (hasId == hasJkt) throw Error(Failure::invalid_token, "Decision must contain exactly one device binding.");
             if (hasId)
@@ -655,7 +664,14 @@ namespace syslocker::nightflyer
             if (error.failure() != Failure::invalid_token && error.failure() != Failure::invalid_signature) throw;
             throw Error(Failure::invalid_state, "Persistent signing-key transition history is not authentic.");
         }
-        if (sequence != expectedSequence) throw Error(Failure::invalid_state, "Persistent signing-key transition history does not match its high-water mark.");
+        // A client that already pins a rotated active key (or receives a
+        // post-restore force-forwarded status) legitimately holds a
+        // keyset_sequence high-water mark ahead of its local transition
+        // history. Only a transition exceeding the high-water mark is invalid.
+        if (sequence > expectedSequence)
+        {
+            throw Error(Failure::invalid_state, "Persistent signing-key transition history exceeds its high-water mark.");
+        }
         impl_->keys = std::move(decoded);
     }
     std::string Client::signPersistentState(std::string_view input) const
